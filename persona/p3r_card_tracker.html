@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>P3Rスキルカード管理</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #091d38;
+            --deep: #0b315a;
+            --blue: #0764a9;
+            --ice: #a8ecff;
+            --paper: #f4faff;
+            --line: #b7ccdf;
+            --owned: #00655e;
+            --missing: #354b63;
+            --star: #ffd65a;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+
+        body {
+            margin: 0;
+            padding: 24px 24px 42px;
+            color: var(--ink);
+            background: repeating-linear-gradient(135deg, #1b75bc 0 22px, #206fb1 22px 44px) fixed;
+            font-family: "Segoe UI", "Yu Gothic", Meiryo, sans-serif;
+            line-height: 1.5;
+        }
+
+        button, input { font: inherit; }
+        button { cursor: pointer; }
+        :focus-visible { outline: 3px solid #d05319; outline-offset: 2px; }
+
+        .page-header, main { max-width: 1200px; margin-inline: auto; }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+            padding: 14px 26px;
+            border: 2px solid var(--ink);
+            color: var(--ice);
+            background: var(--ink);
+            box-shadow: 6px 6px 0 #092c5490;
+            transform: skew(-8deg);
+        }
+
+        .page-header > * { transform: skew(8deg); }
+        h1 { margin: 0; font-size: clamp(1.25rem, 3.2vw, 2rem); font-style: italic; letter-spacing: .035em; }
+        h1 span { color: white; }
+
+        .reset-btn {
+            flex-shrink: 0;
+            padding: 7px 14px;
+            border: 2px solid var(--ice);
+            color: white;
+            background: var(--deep);
+            font-weight: 700;
+        }
+
+        .reset-btn:hover { background: var(--blue); }
+
+        main {
+            padding: 22px;
+            border: 3px solid var(--ink);
+            background: var(--paper);
+            box-shadow: 10px 10px 0 #092c5490;
+        }
+
+        .intro-note {
+            margin-bottom: 16px;
+            padding: 10px 14px;
+            border-left: 4px solid var(--blue);
+            background: #e4f3ff;
+            font-size: .9rem;
+        }
+
+        .intro-note p { margin: 0; }
+        .intro-note details { margin-top: 4px; }
+        summary { width: fit-content; cursor: pointer; font-weight: 700; }
+        .guide-list { margin: 6px 0 0; padding-left: 1.45em; }
+        .guide-list a { color: #004e90; }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            margin: 0 0 16px;
+            padding: 12px;
+            background: var(--deep);
+            color: white;
+            text-align: center;
+        }
+
+        .stat-item dt { color: var(--ice); font-size: .79rem; }
+        .stat-item dd { margin: 0; font-weight: 800; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+
+        .controls {
+            margin-bottom: 12px;
+            padding: 14px;
+            border: 2px solid var(--ink);
+            background: white;
+        }
+
+        .search-row { display: flex; align-items: center; gap: 8px; }
+        .search-row label { font-weight: 700; }
+        .search-row input {
+            flex: 1;
+            min-width: 0;
+            width: 100%;
+            padding: 7px 10px;
+            border: 2px solid var(--line);
+            border-radius: 0;
+            background: var(--paper);
+        }
+
+        .multi-filter-section { display: flex; flex-wrap: wrap; gap: 9px 22px; margin-top: 9px; }
+        fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+        legend { padding: 0; margin-bottom: 4px; color: var(--missing); font-weight: 700; font-size: .81rem; }
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 5px; }
+
+        .filter-chk-btn {
+            min-height: 32px;
+            padding: 3px 8px;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            color: var(--ink);
+            background: white;
+            font-size: .82rem;
+            font-weight: 700;
+        }
+
+        .filter-chk-btn:hover { border-color: var(--blue); }
+        .filter-chk-btn[aria-pressed="true"] { border-color: var(--deep); background: var(--deep); color: var(--ice); }
+        .filter-chk-btn.fav-filter[aria-pressed="true"] { background: #ffdd72; color: var(--ink); }
+        .reset-filters { margin-left: auto; }
+        .results, .storage-warning { margin: 0 0 9px; font-size: .84rem; color: var(--missing); }
+        .storage-warning { color: #a13116; }
+
+        .card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr)); gap: 13px; }
+        .skill-card { display: flex; flex-direction: column; border: 2px solid var(--ink); background: white; }
+        .skill-card:hover, .skill-card:focus-within { box-shadow: 3px 3px 0 #173e632e; }
+        .skill-card[data-owned="true"] { border-color: var(--owned); }
+        .skill-card[data-owned="true"] .skill-header { background: var(--owned); }
+
+        .skill-header {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-height: 42px;
+            padding: 3px 7px 3px 9px;
+            color: white;
+            background: var(--ink);
+        }
+
+        .skill-name { flex: 1; margin: 0; font-size: .98rem; overflow-wrap: anywhere; }
+        .category-badge { padding: 2px 5px; border-radius: 3px; color: var(--ink); background: var(--ice); font-size: .7rem; font-weight: 800; white-space: nowrap; }
+        .fav-star { width: 33px; height: 33px; flex-shrink: 0; padding: 0; border: 0; background: transparent; color: white; font-size: 1.22rem; }
+        .fav-star[aria-pressed="true"] { color: var(--star); }
+
+        .skill-body { flex: 1; margin: 0; padding: 9px 10px 10px; font-size: .82rem; }
+        .info-row { display: grid; grid-template-columns: minmax(4.5em, auto) 1fr; align-items: baseline; gap: 6px; }
+        .info-row + .info-row { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--line); }
+        .info-row dt { color: #345574; font-size: .76rem; font-weight: 700; }
+        .info-row dd { margin: 0; overflow-wrap: anywhere; }
+
+        .status-controls { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+        .status-btn { min-height: 40px; border: 0; background: #edf5fc; color: var(--ink); font-size: .85rem; font-weight: 700; }
+        .status-btn + .status-btn { border-left: 1px solid var(--line); }
+        .status-btn:hover { background: #d6eafa; }
+        .status-btn[aria-pressed="true"] { background: var(--missing); color: white; }
+        .status-btn[data-status="owned"][aria-pressed="true"] { background: var(--owned); }
+        .status-btn:focus-visible, .fav-star:focus-visible { outline-offset: -3px; }
+        .empty { padding: 18px; border: 1px dashed var(--line); background: white; text-align: center; }
+
+        @media (max-width: 600px) {
+            body { padding: 12px 10px 24px; }
+            .page-header { gap: 8px; margin-bottom: 13px; padding: 10px; transform: none; }
+            .page-header > * { transform: none; }
+            .reset-btn { padding: 5px 8px; font-size: .8rem; }
+            main { padding: 10px; border-width: 2px; box-shadow: 4px 4px 0 #092c5490; }
+            .controls { padding: 9px; }
+            .search-row { gap: 5px; }
+            .search-row label {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+            }
+            .search-row input { font-size: 16px; }
+            .reset-filters { margin-left: 0; }
+            .card-list { gap: 9px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="page-header">
+        <h1>P3R <span>SKILL CARD TRACKER</span></h1>
+        <button type="button" class="reset-btn" id="reset-data">記録をリセット</button>
+    </header>
+
+    <main>
+        <section class="intro-note" aria-label="使い方">
+            <p>本編のスキルカード一覧。カードごとに「所持」「未所持」を選ぶと、このブラウザーに保存されます。</p>
+            <details>
+                <summary>入手方法の補足・出典</summary>
+                <ul class="guide-list">
+                    <li>シャッフルタイム欄はソードのランクです。Kは1/31の257F以降でアルカナバーストが必要です。 <a href="https://aqiu384.github.io/megaten-database/p3r/inventory.html#skill-cards">megaten-database</a> ／ <a href="https://gamefaqs.gamespot.com/xbox-series-x/409940-persona-3-reload/faqs/81159/skill-cards">GameFAQsの実機調査</a></li>
+                    <li>眞宵堂はポロニアンモールにあり、7/18からカード交換ができます。救出報酬は期限内に救出したあと、辰巳東交番で受け取ります。 <a href="https://smart-techblog.com/persona3-reload-mayoido/">眞宵堂の実機調査</a> ／ <a href="https://kamigame.jp/p3r/page/305591673713361309.html">交換素材・救出報酬の一覧</a></li>
+                    <li>ランダム宝箱には、記載されたエリアと欠片数に対応する候補が入ります。 <a href="https://w.atwiki.jp/wiki10_persona3/pages/423.html">宝箱の出現階・内容</a></li>
+                    <li>長鳴神社のお稲荷様では、所持しているカードを1日1回複製できます。 <a href="https://kamigame.jp/p3r/page/305591673713361309.html">複製方法</a></li>
+                    <li>依頼報酬や日本語名は攻略資料と照合しました。 <a href="https://w.atwiki.jp/wiki10_persona3/pages/457.html">エリザベスの依頼一覧</a> ／ <a href="https://w.atwiki.jp/wiki10_persona3/pages/461.html">日本語スキル一覧</a></li>
+                </ul>
+            </details>
+        </section>
+
+        <dl class="stats-bar" aria-label="全カードの所持状況">
+            <div class="stat-item"><dt>全カード</dt><dd id="stat-total"></dd></div>
+            <div class="stat-item"><dt>未所持</dt><dd id="stat-missing"></dd></div>
+            <div class="stat-item"><dt>所持</dt><dd id="stat-owned"></dd></div>
+            <div class="stat-item"><dt>収集率</dt><dd id="stat-percent"></dd></div>
+        </dl>
+
+        <section class="controls" aria-label="検索と絞り込み">
+            <div class="search-row">
+                <label for="search-input">検索</label>
+                <input type="search" id="search-input" placeholder="名前・入手先・階数">
+                <button type="button" class="filter-chk-btn reset-filters" id="clear-filters">絞り込みを解除</button>
+            </div>
+
+            <div class="multi-filter-section" id="filter-groups">
+                <fieldset>
+                    <legend>所持状態</legend>
+                    <div class="checkbox-group" id="filter-status"></div>
+                </fieldset>
+                <fieldset>
+                    <legend>カテゴリ</legend>
+                    <div class="checkbox-group" id="filter-category"></div>
+                </fieldset>
+                <fieldset>
+                    <legend>ソードランク</legend>
+                    <div class="checkbox-group" id="filter-rank"></div>
+                </fieldset>
+                <fieldset>
+                    <legend>入手方法</legend>
+                    <div class="checkbox-group" id="filter-source"></div>
+                </fieldset>
+                <fieldset>
+                    <legend>お気に入り</legend>
+                    <button type="button" class="filter-chk-btn fav-filter" id="favorites-only" aria-pressed="false">★ お気に入りのみ</button>
+                </fieldset>
+            </div>
+        </section>
+
+        <p class="storage-warning" id="storage-warning" role="status" hidden>このブラウザーでは記録を読み込み・保存できません。このページを開いている間は操作できます。</p>
+        <p class="results" id="results" role="status"></p>
+        <section class="card-list" id="card-list" aria-label="スキルカード一覧"></section>
+        <p class="empty" id="empty" hidden>条件に一致するカードはありません。</p>
+        <noscript>スキルカード一覧を表示するにはJavaScriptを有効にしてください。</noscript>
+    </main>
+
+    <template id="card-template">
+        <article class="skill-card">
+            <div class="skill-header">
+                <h2 class="skill-name"></h2>
+                <span class="category-badge"></span>
+                <button type="button" class="fav-star" data-action="favorite" aria-pressed="false">☆</button>
+            </div>
+            <dl class="skill-body"></dl>
+            <div class="status-controls" role="group">
+                <button type="button" class="status-btn" data-action="status" data-status="missing">未所持</button>
+                <button type="button" class="status-btn" data-action="status" data-status="owned">所持</button>
+            </div>
+        </article>
+    </template>
+
+    <script>
+        "use strict";
+
+        // 表示順に並べたカード名、カテゴリ、ソードランク、シャッフルタイム以外の入手経路
+        const skillData = [
+            ["アギ","魔法",["2"],[]],
+            ["アギラオ","魔法",["6"],[["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["アギダイン","魔法",["10"],[]],
+            ["マハラギ","魔法",["5"],[["宝箱","アルカ前半 28Fの固定宝箱（薄明の欠片2個）"]]],
+            ["マハラギオン","魔法",["8"],[]],
+            ["マハラギダイン","魔法",["J"],[]],
+            ["ブフ","魔法",["2"],[]],
+            ["ブフーラ","魔法",["6"],[]],
+            ["ブフダイン","魔法",["10"],[]],
+            ["マハブフ","魔法",["5"],[]],
+            ["マハブフーラ","魔法",["8"],[]],
+            ["マハブフダイン","魔法",["J"],[]],
+            ["ジオ","魔法",["2"],[]],
+            ["ジオンガ","魔法",["6"],[]],
+            ["ジオダイン","魔法",["10"],[]],
+            ["マハジオ","魔法",["5"],[]],
+            ["マハジオンガ","魔法",["8"],[]],
+            ["マハジオダイン","魔法",["J"],[]],
+            ["ガル","魔法",["2"],[]],
+            ["ガルーラ","魔法",["6"],[["宝箱","テベル 2～22Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["ガルダイン","魔法",["10"],[]],
+            ["マハガル","魔法",["5"],[]],
+            ["マハガルーラ","魔法",["8"],[]],
+            ["マハガルダイン","魔法",["J"],[]],
+            ["ハマ","魔法",["3"],[]],
+            ["マハンマ","魔法",["5"],[]],
+            ["ハマオン","魔法",["6"],[]],
+            ["マハンマオン","魔法",["10"],[]],
+            ["コウハ","魔法",["2"],[["宝箱","アルカ前半 23～43Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["コウガ","魔法",["6"],[]],
+            ["コウガオン","魔法",["10"],[]],
+            ["マハコウハ","魔法",["5"],[["宝箱","ヤバザ前半 70～92Fのランダム宝箱（薄明の欠片1個）"],["エリザベスの依頼","No.7 数珠丸恒次を渡す（36Fの固定宝箱、欠片3個）"]]],
+            ["マハコウガ","魔法",["8"],[["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["マハコウガオン","魔法",["J"],[]],
+            ["神の審判","魔法",["J"],[]],
+            ["ムド","魔法",["3"],[]],
+            ["マハムド","魔法",["5"],[]],
+            ["ムドオン","魔法",["6"],[]],
+            ["マハムドオン","魔法",["10"],[]],
+            ["エイハ","魔法",["2"],[["宝箱","アルカ前半 23～43Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["エイガ","魔法",["6"],[["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["エイガオン","魔法",["10"],[]],
+            ["マハエイハ","魔法",["5"],[["宝箱","ヤバザ前半 70～92Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["マハエイガ","魔法",["8"],[]],
+            ["マハエイガオン","魔法",["J"],[]],
+            ["悪魔の審判","魔法",["J"],[]],
+            ["メギド","魔法",["5"],[]],
+            ["メギドラ","魔法",["8"],[]],
+            ["メギドラオン","魔法",["Q"],[["眞宵堂","オパール×1 ＋ ダイヤモンド×1 ＋ ルビー×1"],["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["ウィルスブレス","魔法",["8"],[]],
+            ["ポイズマ","魔法",["3"],[]],
+            ["ポイズンミスト","魔法",["8"],[]],
+            ["マリンカリン","魔法",["3"],[]],
+            ["セクシーダンス","魔法",["8"],[]],
+            ["ネコダマシ","魔法",["3"],[]],
+            ["フラッシュノイズ","魔法",["8"],[]],
+            ["プリンパ","魔法",["3"],[]],
+            ["テンタラフー","魔法",["8"],[]],
+            ["デビルタッチ","魔法",["3"],[]],
+            ["デビルスマイル","魔法",["8"],[]],
+            ["バリゾーゴン","魔法",["3"],[]],
+            ["終末の予言","魔法",["8"],[]],
+            ["亡者の嘆き","魔法",["10"],[]],
+            ["淀んだ吐息","魔法",["3"],[]],
+            ["淀んだ空気","魔法",["3"],[]],
+            ["吸血","魔法",["3"],[]],
+            ["吸魔","魔法",["3"],[["宝箱","アルカ前半 23～43Fのランダム宝箱（薄明の欠片1個）"]]],
+
+            ["パワースラッシュ","物理",["1"],[]],
+            ["デッドエンド","物理",["6"],[]],
+            ["五月雨斬り","物理",["10"],[]],
+            ["ブレイブザッパー","物理",["Q"],[]],
+            ["月影","物理",["6"],[["宝箱","ヤバザ前半 70～92Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["残影","物理",["6"],[["宝箱","ヤバザ前半 70～92Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["真空斬","物理",["4"],[]],
+            ["利剣乱舞","物理",["8"],[]],
+            ["ニューロクランチ","物理",["8"],[]],
+            ["デスバウンド","物理",["J"],[]],
+            ["空間殺法","物理",["Q"],[]],
+            ["突撃","物理",["1"],[]],
+            ["アサルトダイブ","物理",["6"],[]],
+            ["ギガンフィスト","物理",["10"],[]],
+            ["ゴッドハンド","物理",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["電光石火","物理",["4"],[]],
+            ["金剛発破","物理",["8"],[]],
+            ["ヒートウェイブ","物理",["J"],[]],
+            ["アカシャアーツ","物理",["Q"],[]],
+            ["シングルショット","物理",["1"],[]],
+            ["エンジェルアロー","物理",["1"],[]],
+            ["ミリオンシュート","物理",["6"],[]],
+            ["バスタアタック","物理",["10"],[]],
+            ["ポイズンアロー","物理",["8"],[["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["マッドアサルト","物理",["J"],[["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["イノセントタック","物理",["Q"],[]],
+            ["アローシャワー","物理",["4"],[]],
+            ["刹那五月雨撃","物理",["8"],[]],
+
+            ["ディア","回復・補助",["1","2"],[]],
+            ["ディアラマ","回復・補助",["6"],[["宝箱","ヤバザ前半 70～92Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["ディアラハン","回復・補助",["10"],[["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片2個）"],["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["メディア","回復・補助",["4"],[["宝箱","アルカ前半 23～43Fのランダム宝箱（薄明の欠片2個）"],["エリザベスの依頼","No.9 異なるジュースを12種類渡す"]]],
+            ["メディラマ","回復・補助",["9"],[["救出報酬","牧田令子（ヤバザ後半 114F、9/3～9/4）"],["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["メディアラハン","回復・補助",["Q","K"],[]],
+            ["メシアライザー","回復・補助",[],[["救出報酬","沖本光俊（アダマ 250F、1/15～1/30）"],["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["パトラ","回復・補助",["4"],[]],
+            ["メパトラ","回復・補助",["9"],[["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["バイスディ","回復・補助",["1","4"],[["宝箱","テベル 2～22Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["マハバイスディ","回復・補助",["9"],[]],
+            ["アムリタドロップ","回復・補助",["6"],[["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["アムリタシャワー","回復・補助",["Q"],[]],
+            ["リカーム","回復・補助",["6"],[["救出報酬","吉本絢子（アルカ後半 50F、6/18～7/6）"]]],
+            ["サマリカーム","回復・補助",["10"],[["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片2個）"]]],
+
+            ["タルカジャ","回復・補助",["3"],[]],
+            ["ラクカジャ","回復・補助",["3"],[]],
+            ["スクカジャ","回復・補助",["3"],[]],
+            ["マハタルカジャ","回復・補助",["9"],[["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["マハラクカジャ","回復・補助",["9"],[["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["マハスクカジャ","回復・補助",["9"],[["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["ヒートライザ","回復・補助",[],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["タルンダ","回復・補助",["3"],[["宝箱","アルカ前半 23～43Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["ラクンダ","回復・補助",["3"],[["宝箱","アルカ前半 23～43Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["スクンダ","回復・補助",["3"],[]],
+            ["マハタルンダ","回復・補助",["9"],[["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["マハラクンダ","回復・補助",["9"],[["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["マハスクンダ","回復・補助",["9"],[["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["ランダマイザ","回復・補助",[],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["デカジャ","回復・補助",["8"],[["宝箱","ツイア前半 119～144Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["デクンダ","回復・補助",["8"],[["宝箱","ツイア前半 119～144Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["チャージ","回復・補助",["Q","K"],[["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["コンセントレイト","回復・補助",["Q","K"],[["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["リベリオン","回復・補助",["3"],[["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["レボリューション","回復・補助",["9"],[["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["テトラカーン","回復・補助",["10"],[["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["マカラカーン","回復・補助",["10"],[["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["火炎ガードキル","回復・補助",["4"],[]],
+            ["氷結ガードキル","回復・補助",["4"],[]],
+            ["電撃ガードキル","回復・補助",["4"],[]],
+            ["疾風ガードキル","回復・補助",["4"],[]],
+
+            ["物理耐性","自動効果",[],[["眞宵堂","12/10以降 · ルビー×7"]]],
+            ["斬撃耐性","自動効果",["8"],[]],
+            ["斬撃反射","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["打撃耐性","自動効果",["8"],[["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["打撃反射","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["貫通耐性","自動効果",["8"],[]],
+            ["貫通反射","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["火炎耐性","自動効果",["8"],[["眞宵堂","12/10以降 · オパール×10"],["宝箱","ツイア前半 119～144Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["火炎吸収","自動効果",["K"],[]],
+            ["氷結耐性","自動効果",["8"],[["眞宵堂","12/10以降 · オパール×10"],["宝箱","ツイア前半 119～144Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["氷結吸収","自動効果",["K"],[]],
+            ["電撃耐性","自動効果",["8"],[["眞宵堂","12/10以降 · オパール×10"],["宝箱","ツイア前半 119～144Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["電撃吸収","自動効果",["K"],[]],
+            ["疾風耐性","自動効果",["8"],[["眞宵堂","12/10以降 · オパール×10"],["宝箱","ツイア前半 119～144Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["疾風吸収","自動効果",["K"],[]],
+            ["光耐性","自動効果",["8"],[["宝箱","ツイア前半 119～144Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["光無効","自動効果",["J"],[]],
+            ["闇耐性","自動効果",["8"],[["宝箱","ツイア前半 119～144Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["闇無効","自動効果",["J"],[]],
+            ["毒無効","自動効果",[],[["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["恐怖耐性","自動効果",[],[["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["状態異常耐性","自動効果",["J"],[["眞宵堂","12/10以降 · ガーネット×10"],["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["急速回復","自動効果",["6","7"],[["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["瞬間回復","自動効果",["J"],[["宝箱","ハラバ後半 199～226Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["ソウルシフト","自動効果",[],[["眞宵堂","10/6以降 · トパーズ×10"]]],
+            ["ソウルチェイン","自動効果",[],[["眞宵堂","10/6以降 · トパーズ×10"]]],
+            ["武道の素養","自動効果",["K"],[["眞宵堂","オパール×7 ＋ ダイヤモンド×7"]]],
+            ["魔術の素養","自動効果",["K"],[["眞宵堂","オパール×7 ＋ ダイヤモンド×7"]]],
+            ["吸引の才能","自動効果",["3"],[]],
+            ["アリ・ダンス","自動効果",[],[["眞宵堂","12/10以降 · ルビー×10"]]],
+            ["光からの大生還","自動効果",[],[["眞宵堂","アメジスト×10"]]],
+            ["闇からの大生還","自動効果",[],[["眞宵堂","アメジスト×10"]]],
+            ["生還トリック","自動効果",["9"],[["眞宵堂","10/6以降 · トパーズ×10"]]],
+
+            ["斬撃見切り","自動効果",["4"],[]],
+            ["真・斬撃見切り","自動効果",["7"],[]],
+            ["打撃見切り","自動効果",["4"],[]],
+            ["真・打撃見切り","自動効果",["7"],[]],
+            ["貫通見切り","自動効果",["4"],[]],
+            ["真・貫通見切り","自動効果",["7"],[]],
+            ["火炎見切り","自動効果",["4"],[]],
+            ["真・火炎見切り","自動効果",["7"],[]],
+            ["氷結見切り","自動効果",["4"],[]],
+            ["真・氷結見切り","自動効果",["7"],[]],
+            ["電撃見切り","自動効果",["4"],[]],
+            ["真・電撃見切り","自動効果",["7"],[]],
+            ["疾風見切り","自動効果",["4"],[]],
+            ["真・疾風見切り","自動効果",["7"],[]],
+            ["光見切り","自動効果",["4"],[]],
+            ["真・光見切り","自動効果",["7"],[]],
+            ["闇見切り","自動効果",["4"],[]],
+            ["真・闇見切り","自動効果",["7"],[]],
+            ["明王の加護","自動効果",["J"],[]],
+            ["大天使の加護","自動効果",["J"],[]],
+            ["食いしばり","自動効果",["9"],[["宝箱","アダマ 236Fの固定宝箱（薄明の欠片2個）"],["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片2個）"],["エリザベスの依頼","No.73 三日月宗近を渡す（眞宵堂の装備合体）"]]],
+            ["不屈の闘志","自動効果",["K"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片2個）"]]],
+
+            ["斬撃ブースタ","自動効果",["5"],[["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["斬撃ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["打撃ブースタ","自動効果",["5"],[["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["打撃ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["貫通ブースタ","自動効果",["5"],[["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["貫通ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["火炎ブースタ","自動効果",["5","7"],[["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["火炎ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["氷結ブースタ","自動効果",["5","7"],[["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["氷結ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["電撃ブースタ","自動効果",["5","7"],[["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["電撃ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["疾風ブースタ","自動効果",["5","7"],[["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["疾風ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["光ブースタ","自動効果",["5","7"],[["宝箱","ヤバザ前半 70～92Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["光ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["闇ブースタ","自動効果",["5","7"],[["宝箱","ヤバザ前半 70～92Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["闇ハイブースタ","自動効果",["Q"],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["万能ブースタ","自動効果",[],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["シフトブースタ","自動効果",[],[["救出報酬","新村修一（ヤバザ前半 84F、8/3～8/5）"],["眞宵堂","ターコイズ×10"]]],
+            ["シフトハイブースタ","自動効果",[],[["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["シングルブースタ","自動効果",["7","10"],[["宝箱","ツイア前半 126Fの固定宝箱（欠片不要）"],["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片2個）"],["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["マルチブースタ","自動効果",["7","10"],[["宝箱","ヤバザ後半 93～118Fのランダム宝箱（薄明の欠片2個）"],["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片1個）"],["エリザベスの依頼","No.51 大典太光世を渡す（眞宵堂の装備合体）"]]],
+            ["状態異常成功率UP","自動効果",["5"],[["眞宵堂","アメジスト×10"]]],
+            ["ハマ成功率UP","自動効果",["4"],[]],
+            ["ムド成功率UP","自動効果",["4"],[]],
+            ["クリティカルUP","自動効果",[],[["眞宵堂","ターコイズ×10"],["エリザベスの依頼","No.26 鬼丸国綱を渡す（54Fの固定宝箱、欠片3個）"]]],
+            ["クリティカル大UP","自動効果",[],[["宝箱","アダマ 227～255Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["アドバイス","自動効果",["6","7"],[["宝箱","ヤバザ前半 70～92Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["コーチング","自動効果",["6"],[]],
+            ["タルカジャオート","自動効果",["7"],[]],
+            ["ラクカジャオート","自動効果",["7"],[]],
+            ["スクカジャオート","自動効果",["7"],[]],
+            ["リベリオンオート","自動効果",["7"],[]],
+            ["マハタルカオート","自動効果",["J"],[]],
+            ["マハラクカオート","自動効果",["J"],[]],
+            ["マハスクカオート","自動効果",["J"],[]],
+            ["防炎の心得","自動効果",["6"],[["眞宵堂","10/6以降 · オニキス×10"]]],
+            ["防氷の心得","自動効果",["6"],[["眞宵堂","10/6以降 · オニキス×10"]]],
+            ["防雷の心得","自動効果",["6"],[["眞宵堂","10/6以降 · オニキス×10"]]],
+            ["防風の心得","自動効果",["6"],[["眞宵堂","10/6以降 · オニキス×10"]]],
+            ["カウンタ","自動効果",["3"],[["宝箱","アルカ後半 54Fの固定宝箱（薄明の欠片2個）"]]],
+            ["ヘビーカウンタ","自動効果",["6"],[]],
+            ["ハイパーカウンタ","自動効果",["9"],[]],
+            ["小治癒促進","自動効果",["4"],[]],
+            ["中治癒促進","自動効果",["7"],[["眞宵堂","アメジスト×5 ＋ ターコイズ×10"]]],
+            ["大治癒促進","自動効果",["9"],[["眞宵堂","10/6以降 · トパーズ×5 ＋ ターコイズ×10"],["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["小気功","自動効果",["4"],[]],
+            ["中気功","自動効果",["7"],[["眞宵堂","オニキス×5 ＋ ターコイズ×10"]]],
+            ["大気功","自動効果",["9"],[["眞宵堂","10/6以降 · ガーネット×5 ＋ ターコイズ×10"],["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片2個）"]]],
+            ["神々の加護","自動効果",["7"],[["救出報酬","小野塚サツキ（ヤバザ後半 101F、8/19～9/4）"],["眞宵堂","ターコイズ×10"]]],
+            ["ローグロウ","自動効果",["3"],[["眞宵堂","ターコイズ×10"],["宝箱","アルカ後半 44～69Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["ミドルグロウ","自動効果",["6","7"],[["眞宵堂","オニキス×10"],["宝箱","ツイア後半 145～172Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["ハイグロウ","自動効果",["9"],[["眞宵堂","10/6以降 · エメラルド×10"],["宝箱","ハラバ前半 173～198Fのランダム宝箱（薄明の欠片1個）"]]],
+            ["勝利の息吹","自動効果",[],[["眞宵堂","12/10以降 · ガーネット×10"],["エリザベスの依頼","No.88 ハラバ前半で巨大希少種「理念の王手」を倒す"]]]
+        ];
+
+        const storageKey = "p3r_skill_card_tracker_v1";
+        const cardList = document.querySelector("#card-list");
+        const searchInput = document.querySelector("#search-input");
+        const filterGroups = document.querySelector("#filter-groups");
+        const favoritesOnly = document.querySelector("#favorites-only");
+        const storageWarning = document.querySelector("#storage-warning");
+        const cards = new Map();
+        const filters = {
+            status: [["missing", "未所持"], ["owned", "所持"]],
+            category: ["魔法", "物理", "回復・補助", "自動効果"],
+            rank: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"],
+            source: ["シャッフル以外", "シャッフルタイム", "救出報酬", "眞宵堂", "宝箱", "エリザベスの依頼"]
+        };
+        const state = { owned: new Set(), favorites: new Set() };
+
+        function loadState() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+                for (const key of Object.keys(state)) {
+                    if (Array.isArray(saved?.[key])) state[key] = new Set(saved[key].filter(name => cards.has(name)));
+                }
+            } catch {
+                storageWarning.hidden = false;
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(storageKey, JSON.stringify({
+                    owned: [...state.owned],
+                    favorites: [...state.favorites]
+                }));
+                storageWarning.hidden = true;
+            } catch {
+                storageWarning.hidden = false;
+            }
+        }
+
+        function normalize(text) {
+            return text.normalize("NFKC").toLowerCase().replace(/眞/g, "真")
+                .replace(/[ぁ-ゖ]/g, char => String.fromCharCode(char.charCodeAt(0) + 0x60));
+        }
+
+        function addInfo(list, label, value) {
+            const row = document.createElement("div");
+            row.className = "info-row";
+            const term = document.createElement("dt");
+            term.textContent = label;
+            const detail = document.createElement("dd");
+            detail.textContent = value;
+            row.append(term, detail);
+            list.append(row);
+        }
+
+        function buildCards() {
+            const fragment = document.createDocumentFragment();
+            const template = document.querySelector("#card-template");
+            for (const [name, category, ranks, sources] of skillData) {
+                const card = template.content.firstElementChild.cloneNode(true);
+                card.dataset.name = name;
+                card.querySelector(".skill-name").textContent = name;
+                card.querySelector(".category-badge").textContent = category;
+                card.querySelector(".status-controls").setAttribute("aria-label", name + "の所持状態");
+                const info = card.querySelector(".skill-body");
+                const sourceTypes = new Set(sources.map(([type]) => type));
+                const sourceRows = [...sources];
+                if (ranks.length) {
+                    sourceRows.unshift(["シャッフルタイム", "ソード " + ranks.join("・")]);
+                    sourceTypes.add("シャッフルタイム");
+                }
+                if (sources.length) sourceTypes.add("シャッフル以外");
+                for (const [label, detail] of sourceRows) addInfo(info, label, detail);
+                cards.set(name, {
+                    element: card,
+                    category,
+                    ranks,
+                    sourceTypes,
+                    searchText: normalize([name, category, ...sourceRows.flat(), ...sourceTypes].join(" "))
+                });
+                fragment.append(card);
+            }
+            cardList.append(fragment);
+        }
+
+        function buildFilters() {
+            for (const [group, options] of Object.entries(filters)) {
+                const container = document.querySelector("#filter-" + group);
+                for (const option of options) {
+                    const [value, label] = Array.isArray(option) ? option : [option, option];
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "filter-chk-btn";
+                    button.dataset.value = value;
+                    button.setAttribute("aria-pressed", "false");
+                    button.textContent = label;
+                    container.append(button);
+                }
+            }
+        }
+
+        function updateCard(name) {
+            const { element } = cards.get(name);
+            const owned = state.owned.has(name);
+            const favorite = state.favorites.has(name);
+            element.dataset.owned = owned;
+            element.querySelector('[data-status="owned"]').setAttribute("aria-pressed", owned);
+            element.querySelector('[data-status="missing"]').setAttribute("aria-pressed", !owned);
+            const star = element.querySelector(".fav-star");
+            star.textContent = favorite ? "★" : "☆";
+            star.setAttribute("aria-label", name + "のお気に入り");
+            star.setAttribute("aria-pressed", favorite);
+        }
+
+        function updateStats() {
+            const total = cards.size;
+            const owned = state.owned.size;
+            document.querySelector("#stat-total").textContent = total;
+            document.querySelector("#stat-owned").textContent = owned;
+            document.querySelector("#stat-missing").textContent = total - owned;
+            document.querySelector("#stat-percent").textContent = Math.round(100 * owned / total) + "%";
+        }
+
+        function applyFilters() {
+            const active = Object.fromEntries(Object.keys(filters).map(group => [
+                group,
+                [...document.querySelectorAll('#filter-' + group + ' [aria-pressed="true"]')]
+                    .map(button => button.dataset.value)
+            ]));
+            const query = normalize(searchInput.value).split(/\s+/).filter(Boolean);
+            const onlyFavorites = favoritesOnly.getAttribute("aria-pressed") === "true";
+            let visible = 0;
+            for (const [name, card] of cards) {
+                const status = state.owned.has(name) ? "owned" : "missing";
+                const matches = (!active.status.length || active.status.includes(status))
+                    && (!active.category.length || active.category.includes(card.category))
+                    && (!active.rank.length || active.rank.some(rank => card.ranks.includes(rank)))
+                    && (!active.source.length || active.source.some(source => card.sourceTypes.has(source)))
+                    && (!onlyFavorites || state.favorites.has(name))
+                    && query.every(term => card.searchText.includes(term));
+                card.element.hidden = !matches;
+                if (matches) visible++;
+            }
+            document.querySelector("#results").textContent = `${visible} / ${cards.size} 件を表示`;
+            document.querySelector("#empty").hidden = visible !== 0;
+        }
+
+        filterGroups.addEventListener("click", event => {
+            const button = event.target.closest("button[aria-pressed]");
+            if (!button) return;
+            button.setAttribute("aria-pressed", button.getAttribute("aria-pressed") !== "true");
+            applyFilters();
+        });
+
+        searchInput.addEventListener("input", applyFilters);
+        document.querySelector("#clear-filters").addEventListener("click", () => {
+            searchInput.value = "";
+            for (const button of filterGroups.querySelectorAll('[aria-pressed="true"]')) {
+                button.setAttribute("aria-pressed", "false");
+            }
+            applyFilters();
+        });
+
+        cardList.addEventListener("click", event => {
+            const button = event.target.closest("button[data-action]");
+            if (!button) return;
+            const name = button.closest(".skill-card").dataset.name;
+            if (button.dataset.action === "favorite") {
+                if (!state.favorites.delete(name)) state.favorites.add(name);
+            } else if (button.dataset.status === "owned") {
+                state.owned.add(name);
+            } else {
+                state.owned.delete(name);
+            }
+            saveState();
+            updateCard(name);
+            updateStats();
+            applyFilters();
+            if (button.closest(".skill-card").hidden) searchInput.focus();
+        });
+
+        document.querySelector("#reset-data").addEventListener("click", () => {
+            if (!confirm("すべての所持状態とお気に入りをリセットしますか？")) return;
+            state.owned.clear();
+            state.favorites.clear();
+            saveState();
+            for (const name of cards.keys()) updateCard(name);
+            updateStats();
+            applyFilters();
+        });
+
+        buildCards();
+        buildFilters();
+        loadState();
+        for (const name of cards.keys()) updateCard(name);
+        updateStats();
+        applyFilters();
+    </script>
+</body>
+</html>
